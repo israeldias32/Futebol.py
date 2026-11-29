@@ -21,6 +21,8 @@ REGRAS
   - Acertou: ganha os pontos do nível.
   - Errou: perde 3 pontos (nunca fica abaixo de zero), gasta uma
     tentativa e libera uma nova dica.
+  - Botão de dica (lâmpada ou tecla TAB): revela uma dica extra e tira
+    4 pontos (nunca fica abaixo de zero), sem gastar tentativa.
   - Acabaram as tentativas: o clube é revelado e a próxima rodada começa.
   - Ao final, o resultado é salvo no arquivo historico.txt e pode ser
     consultado no menu (Ranking e histórico).
@@ -48,6 +50,7 @@ CONTEÚDOS OBRIGATÓRIOS E ONDE APARECEM
   arquivos (.txt) ..... salvar_historico() e carregar_historico()
 """
 
+import math
 import os
 import random
 import sys
@@ -71,6 +74,7 @@ TECLAS_ENTER = (pygame.K_RETURN, pygame.K_KP_ENTER)
 
 RODADAS_POR_PARTIDA = 10
 PONTOS_POR_ERRO = 3
+PONTOS_POR_DICA = 4     # desconto ao pedir uma dica extra
 LIMITE_NOME = 15        # máximo de caracteres do nome do jogador
 LIMITE_RESPOSTA = 30    # máximo de caracteres da resposta digitada
 
@@ -316,7 +320,7 @@ CLUBES = {
         "cidade": "Dortmund", "apelido": "Aurinegros",
         "cores": ("amarelo", "preto"), "fundacao": 1909,
     },
-        "Como": {
+    "Como": {
         "nivel": 2,
         "aceitos": ["como", "como 1907", "como fc", "lariani"],
         "continente": EUROPA, "pais": "Itália", "campeonato": ITALIANO,
@@ -778,6 +782,55 @@ def desenhar_botao(texto, retangulo, mouse, tamanho=24):
                    largura_max=retangulo.w - 24)
 
 
+def desenhar_lampada(centro, tamanho, cor):
+    """Desenha um ícone de lâmpada (bulbo, raios de luz e rosca)."""
+    cx, cy = centro
+    r = int(tamanho * 0.30)                   # raio do bulbo
+    bx, by = cx, cy - int(tamanho * 0.12)     # centro do bulbo
+    escura = tuple(int(c * 0.6) for c in cor)
+
+    # raios de luz ao redor da parte de cima do bulbo
+    for graus in (-180, -135, -90, -45, 0):
+        angulo = math.radians(graus)
+        inicio = (int(bx + math.cos(angulo) * (r + 5)),
+                  int(by + math.sin(angulo) * (r + 5)))
+        fim = (int(bx + math.cos(angulo) * (r + 11)),
+               int(by + math.sin(angulo) * (r + 11)))
+        pygame.draw.line(tela, cor, inicio, fim, 3)
+
+    pygame.draw.circle(tela, cor, (bx, by), r)             # bulbo
+    pescoco = [(bx - int(r * 0.62), by + int(r * 0.7)),
+               (bx + int(r * 0.62), by + int(r * 0.7)),
+               (bx + int(r * 0.45), by + int(r * 1.55)),
+               (bx - int(r * 0.45), by + int(r * 1.55))]
+    pygame.draw.polygon(tela, cor, pescoco)                # pescoço
+    for i, largura in enumerate((1.0, 0.7)):               # rosca da lâmpada
+        metade = int(r * largura / 2 * 1.0)
+        pygame.draw.rect(tela, escura,
+                         (bx - metade, by + int(r * 1.65) + i * 6,
+                          metade * 2, 4), border_radius=2)
+    pygame.draw.circle(tela, (255, 255, 255),              # brilho do bulbo
+                       (bx - int(r * 0.35), by - int(r * 0.35)),
+                       max(2, r // 5))
+
+
+def desenhar_botao_dica(retangulo, mouse, ativo=True):
+    """Botão de dica com ícone de lâmpada. Fica cinza quando todas as
+    dicas já foram reveladas."""
+    if ativo:
+        cor_fundo = BOTAO_SOBRE if retangulo.collidepoint(mouse) else BOTAO
+        cor_texto, cor_icone = TEXTO, AMARELO
+    else:
+        cor_fundo, cor_texto, cor_icone = (22, 50, 40), CINZA, (110, 125, 118)
+    pygame.draw.rect(tela, cor_fundo, retangulo, border_radius=12)
+    pygame.draw.rect(tela, BORDA, retangulo, 2, border_radius=12)
+    desenhar_lampada((retangulo.centerx, retangulo.y + 36), 44, cor_icone)
+    desenhar_texto("Dica (TAB)", 22, cor_texto, retangulo.centerx,
+                   retangulo.y + 60, negrito=True, alinhar="centro")
+    desenhar_texto(f"-{PONTOS_POR_DICA} pontos", 18, cor_texto,
+                   retangulo.centerx, retangulo.y + 87, alinhar="centro")
+
+
 def desenhar_caixa_texto(retangulo, texto, tamanho=28):
     """Caixa onde o jogador digita (com cursor piscando)."""
     pygame.draw.rect(tela, (245, 245, 245), retangulo, border_radius=10)
@@ -901,6 +954,8 @@ def tela_instrucoes():
         f"Cada resposta errada tira {PONTOS_POR_ERRO} pontos (nunca abaixo de "
         f"zero), gasta uma tentativa",
         "e libera uma nova dica.",
+        "Botão de dica (lâmpada) ou tecla TAB: mostra uma dica extra e",
+        f"tira {PONTOS_POR_DICA} pontos (sem gastar tentativa).",
         "Acabaram as tentativas? O clube é revelado e a próxima rodada começa.",
         "No fim da partida, o resultado é salvo no arquivo historico.txt.",
         "Em 'Ranking e histórico' você consulta os resultados salvos.",
@@ -1030,10 +1085,12 @@ def jogar_rodada(partida, nome_clube):
     cor_mensagem = TEXTO
     resultado = ""
     botao_enviar = pygame.Rect(710, 470, 220, 64)
+    botao_dica = pygame.Rect(710, 552, 220, 112)
 
     while resultado == "":
         mouse = pygame.mouse.get_pos()
         enviar = False
+        quer_dica = False
 
         for evento in pygame.event.get():
             if evento.type == pygame.QUIT:
@@ -1042,8 +1099,20 @@ def jogar_rodada(partida, nome_clube):
                                                 LIMITE_RESPOSTA)
             if apertou(evento, TECLAS_ENTER) or clicou(evento, botao_enviar):
                 enviar = True
+            if apertou(evento, (pygame.K_TAB,)) or clicou(evento, botao_dica):
+                quer_dica = True
             if apertou(evento, (pygame.K_ESCAPE,)):
                 return "abandonou"
+
+        if quer_dica:
+            if dicas_mostradas < len(config["ordem_dicas"]):
+                dicas_mostradas += 1
+                partida["pontos"] = max(0, partida["pontos"] - PONTOS_POR_DICA)
+                mensagem = f"Dica revelada! (-{PONTOS_POR_DICA} pontos)"
+                cor_mensagem = AMARELO
+            else:
+                mensagem = "Todas as dicas já foram reveladas."
+                cor_mensagem = CINZA
 
         if enviar:
             if resposta_digitada.strip() == "":
@@ -1102,13 +1171,17 @@ def jogar_rodada(partida, nome_clube):
         desenhar_caixa_texto(pygame.Rect(30, 470, 660, 64), resposta_digitada)
         desenhar_botao("Enviar (ENTER)", botao_enviar, mouse, 22)
         desenhar_texto("Não precisa de acento nem de letras maiúsculas.", 18,
-                       CINZA, 30, 546)
-        desenhar_texto(mensagem, 22, cor_mensagem, 30, 584,
-                       largura_max=900)
+                       CINZA, 30, 546, largura_max=520)
+        desenhar_texto(mensagem, 22, cor_mensagem, 30, 578,
+                       largura_max=520)
         desenhar_texto(f"Tentativas restantes: {tentativas}   |   "
-                       f"Erro: -{PONTOS_POR_ERRO} pts e nova dica   |   "
-                       f"ESC = abandonar partida", 18, CINZA, 30, 640,
-                       largura_max=900)
+                       f"Erro: -{PONTOS_POR_ERRO} pts e nova dica", 18, CINZA,
+                       30, 618, largura_max=520)
+        desenhar_texto(f"Dica (botão ou TAB): -{PONTOS_POR_DICA} pts   |   "
+                       f"ESC = abandonar partida", 18, CINZA, 30, 644,
+                       largura_max=520)
+        desenhar_botao_dica(botao_dica, mouse,
+                            dicas_mostradas < len(config["ordem_dicas"]))
         atualizar_tela()
 
     return resultado
