@@ -886,19 +886,12 @@ def desenhar_escudo(nome_clube, centro):
 # ==============================================================
 def tela_menu():
     """Menu inicial. Devolve 'jogar', 'instrucoes', 'historico' ou 'sair'."""
-
-    # Aqui embaixo o jogo permite o usuário escolher o nível da partida, se é o 1 para nivél facil, se é o nível 2 para médio, se é o nível 3 para difícil
-    # Ou 4 para sair do jogo
-
     opcoes = (
         ("[1]  Iniciar jogo", "jogar"),
         ("[2]  Instruções", "instrucoes"),
         ("[3]  Ranking e histórico", "historico"),
         ("[4]  Sair", "sair"),
     )
-
-    # Menu de opções para o usuário acima 
-
     botoes = [pygame.Rect(270, 210 + i * 86, 420, 66)
               for i in range(len(opcoes))]
     mensagem = ""
@@ -913,9 +906,6 @@ def tela_menu():
             for posicao in range(len(opcoes)):
                 if clicou(evento, botoes[posicao]):
                     return opcoes[posicao][1]
-                
-            # aqui abaixo o usuário vai tomar escolher o nivel da partida se é o 1 para nivél facil, se é o nível 2 para médio, se é o nível 3 para difícil 
-            # e se apertar ESCAPE ele sai do jogo
 
             if evento.type == pygame.KEYDOWN:
                 if evento.unicode in ("1", "2", "3", "4"):
@@ -924,8 +914,6 @@ def tela_menu():
                     return "sair"
                 elif evento.unicode != "" and evento.unicode.isprintable():
                     mensagem = "Opção inválida! Digite 1, 2, 3 ou 4."
-
-            # escolha do nível do jogo acima         
 
         tela.fill(FUNDO)
         desenhar_texto("QUIZ DOS ESCUDOS", 64, AMARELO, LARGURA // 2, 50,
@@ -1086,14 +1074,10 @@ def jogar_rodada(partida, nome_clube):
     Devolve 'acertou', 'errou' ou 'abandonou' (se apertar ESC)."""
     config = NIVEIS[partida["nivel"]]
     clube = CLUBES[nome_clube]
-
-    # a lista aceitos guarda todas as formas corretas de escrever o nome do clube (nome oficial + apelidos)
-
     aceitos = [normalizar(nome_clube)]
     for apelido in clube["aceitos"]:
         aceitos.append(normalizar(apelido))
-        
-    # a lista acima
+
     dicas_mostradas = config["dicas_iniciais"]
     tentativas = config["tentativas"]
     resposta_digitada = ""
@@ -1131,11 +1115,6 @@ def jogar_rodada(partida, nome_clube):
                 cor_mensagem = CINZA
 
         if enviar:
-
-            #IF: Verifica se a resposta digitada é vazia, se sim, não gasta tentativa e mostra mensagem de erro
-            #Elif: Verifica se a resposta digitada é igual a algum dos aceitos, se sim, adiciona pontos e acertos
-            #Else: Caso a resposta digitada seja inválida, gasta tentativa, diminui pontos, e verifica se ainda há tentativas restantes, 
-            
             if resposta_digitada.strip() == "":
                 # entrada inválida: resposta vazia não gasta tentativa
                 mensagem = "Você não digitou nada. Tente novamente."
@@ -1238,18 +1217,12 @@ def tela_resultado_rodada(partida, nome_clube, acertou, variacao):
 
         caixa = pygame.Rect(370, 90, 560, 350)
         desenhar_painel(caixa)
-
-        # Abaixo Mostra se o jogador acertou em Verde ou errou em Vermelho
-
         if acertou:
             desenhar_texto("ACERTOU!", 48, VERDE, caixa.x + 28, caixa.y + 24,
                            negrito=True)
         else:
             desenhar_texto("ERROU!", 48, VERMELHO, caixa.x + 28,
                            caixa.y + 24, negrito=True)
-            
-        # Acima Mostra se o jogador acertou em Verde ou errou em Vermelho
-    
             desenhar_texto("Acabaram as tentativas", 22, TEXTO,
                            caixa.right - 28, caixa.y + 62, alinhar="dir")
         desenhar_texto(f"{variacao:+d} ponto(s)", 30, AMARELO,
